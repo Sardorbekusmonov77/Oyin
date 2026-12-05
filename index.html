@@ -1,0 +1,2107 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Po'lat Qalqon 2D — Harbiy Texnikalar Jangovar O'yini (MVP)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Rajdhani & Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0b0f13;
+            color: #e2e8f0;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        .font-military {
+            font-family: 'Rajdhani', sans-serif;
+            letter-spacing: 0.04em;
+        }
+        /* Maxsus skrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #131920;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 3px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #475569;
+        }
+        /* O'yin kanvasi */
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            cursor: crosshair;
+        }
+        .tactical-panel {
+            background: rgba(15, 23, 32, 0.92);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(71, 85, 105, 0.5);
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6);
+        }
+        .tactical-btn {
+            transition: all 0.15s ease;
+        }
+        .tactical-btn:active {
+            transform: scale(0.97);
+        }
+        /* Kamuflyaj fon naqshi */
+        .bg-grid-pattern {
+            background-image: 
+                linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+            background-size: 32px 32px;
+        }
+    </style>
+</head>
+<body class="w-screen h-screen overflow-hidden bg-slate-950 text-slate-100">
+
+    <!-- ==================== 1. BOSH MENYU VA GARAJ EKRANI ==================== -->
+    <div id="menuScreen" class="relative w-full h-full flex flex-col bg-slate-950 bg-grid-pattern overflow-y-auto">
+        
+        <!-- Yuqori Navigatsiya Paneli -->
+        <header class="w-full px-4 sm:px-8 py-3.5 bg-slate-900/90 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-30 backdrop-blur-md">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-lg bg-emerald-600/20 border border-emerald-500/50 flex items-center justify-center text-emerald-400">
+                    <!-- Tank SVG Ikona -->
+                    <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <rect x="3" y="11" width="18" height="7" rx="2"/>
+                        <path d="M7 11V8a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v3"/>
+                        <line x1="16" y1="8.5" x2="22" y2="8.5"/>
+                        <circle cx="6.5" cy="14.5" r="1"/>
+                        <circle cx="12" cy="14.5" r="1"/>
+                        <circle cx="17.5" cy="14.5" r="1"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="font-military text-xl sm:text-2xl font-bold text-white tracking-wider uppercase leading-none">
+                        PO'LAT QALQON <span class="text-emerald-400 text-sm align-top">MVP 1.0</span>
+                    </h1>
+                    <p class="text-xs text-slate-400">2D Multiplayer Harbiy Texnikalar O'yini</p>
+                </div>
+            </div>
+
+            <!-- O'yinchi Profili va Himoyalangan Hamyon (Protected Wallet) -->
+            <div class="flex items-center gap-3 sm:gap-5">
+                <div class="hidden md:flex flex-col text-right">
+                    <span class="text-xs text-slate-400">Komandir</span>
+                    <input id="playerNameInput" type="text" maxlength="16" value="Komandir_UZ" 
+                        class="bg-slate-800/80 border border-slate-700 rounded px-2 py-0.5 text-sm font-semibold text-slate-100 focus:outline-none focus:border-emerald-500 w-36 text-right">
+                </div>
+
+                <div class="flex items-center gap-2.5 bg-slate-800/90 border border-amber-500/40 px-3.5 py-1.5 rounded-xl shadow-inner">
+                    <div class="w-7 h-7 rounded-full bg-amber-500/20 flex items-center justify-center text-amber-400 font-bold text-sm">
+                        ₽
+                    </div>
+                    <div>
+                        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">O'yin Balansi</div>
+                        <div id="walletBalanceDisplay" class="font-military text-lg font-bold text-amber-400 leading-none">50 000</div>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <!-- Asosiy Kontent Konteyneri -->
+        <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            
+            <!-- Chap ustun: Doimiy Garaj va Do'kon (7 ustun) -->
+            <section class="lg:col-span-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-military text-2xl font-bold text-white uppercase flex items-center gap-2">
+                            <span class="w-2 h-6 bg-emerald-500 rounded-sm inline-block"></span>
+                            Doimiy Garaj va Texnikalar
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Jangga kirish uchun texnikani tanlang yoki do'kondan xarid qiling</p>
+                    </div>
+                    <span class="text-xs bg-slate-800 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-full">
+                        Himoyalangan Balans Tizimi
+                    </span>
+                </div>
+
+                <!-- Texnikalar Ro'yxati Kartalari -->
+                <div id="vehicleCardsContainer" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <!-- JS orqali to'ldiriladi -->
+                </div>
+
+                <!-- Tanlangan Texnika Batafsil Xususiyatlari -->
+                <div class="tactical-panel rounded-xl p-4 sm:p-5 mt-1">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <span id="selectedVehBadge" class="text-[11px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">Yengil Texnika</span>
+                                <span class="text-xs text-slate-400">Jihoz sig'imi: <strong id="selectedVehSlots" class="text-white">2 ta</strong></span>
+                            </div>
+                            <h3 id="selectedVehTitle" class="font-military text-2xl font-bold text-white mt-1">Yengil Harbiy Jeep</h3>
+                            <p id="selectedVehDesc" class="text-xs sm:text-sm text-slate-400 mt-0.5">Yuqori tezlik va chaqqon burilishga ega razvedka mashinasi.</p>
+                        </div>
+                        <div id="selectedVehActionArea" class="shrink-0">
+                            <!-- Tanlash yoki Sotib olish tugmasi -->
+                        </div>
+                    </div>
+
+                    <!-- Parametrlar ko'rsatkichi -->
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4">
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">Chidamlilik (HP)</span>
+                                <span id="statHpText" class="font-bold text-emerald-400">100</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="statHpBar" class="h-full bg-emerald-500 rounded-full transition-all duration-300" style="width: 40%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">Harakat Tezligi</span>
+                                <span id="statSpeedText" class="font-bold text-sky-400">Yuqori</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="statSpeedBar" class="h-full bg-sky-500 rounded-full transition-all duration-300" style="width: 90%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">Qurol Zarbasi</span>
+                                <span id="statDmgText" class="font-bold text-amber-400">18</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="statDmgBar" class="h-full bg-amber-500 rounded-full transition-all duration-300" style="width: 35%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-xs mb-1">
+                                <span class="text-slate-400">O'q Otish Tezligi</span>
+                                <span id="statFireRateText" class="font-bold text-purple-400">Tezkor</span>
+                            </div>
+                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="statFireRateBar" class="h-full bg-purple-500 rounded-full transition-all duration-300" style="width: 80%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- O'ng ustun: Multiplayer Xona (Lobby) va Jang Sozlamalari (5 ustun) -->
+            <section class="lg:col-span-5 flex flex-col gap-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="font-military text-2xl font-bold text-white uppercase flex items-center gap-2">
+                            <span class="w-2 h-6 bg-amber-500 rounded-sm inline-block"></span>
+                            Multiplayer Jang Xonasi
+                        </h2>
+                        <p class="text-xs sm:text-sm text-slate-400">Do'stlar bilan xona kodi orqali yoki jamoaviy jang</p>
+                    </div>
+                </div>
+
+                <div class="tactical-panel rounded-xl p-5 flex flex-col gap-4">
+                    <!-- Xona Kodi va Ulanish -->
+                    <div class="bg-slate-900/90 border border-slate-800 rounded-lg p-3.5 flex items-center justify-between gap-2">
+                        <div>
+                            <div class="text-[11px] text-slate-400 uppercase font-semibold">Faol Xona Kodi (Lobby)</div>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span id="roomCodeText" class="font-military text-xl font-bold text-emerald-400 tracking-widest">XONA-842</span>
+                                <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="copyRoomCode()" class="tactical-btn px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium rounded-lg border border-slate-700 text-slate-200">
+                                Nusxa olish
+                            </button>
+                            <button onclick="generateNewRoom()" class="tactical-btn px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-medium rounded-lg border border-slate-700 text-slate-200" title="Yangi xona yaratish">
+                                Yangi xona
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Xarita va Rejim -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 uppercase">Jang Rejimi</div>
+                            <div class="font-semibold text-sm text-white mt-0.5">Team Deathmatch (4v4)</div>
+                            <div class="text-[11px] text-emerald-400 mt-0.5">Qayta kirish: 3 soniya</div>
+                        </div>
+                        <div class="bg-slate-900/70 border border-slate-800 rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 uppercase">Jang Xaritasi</div>
+                            <div class="font-semibold text-sm text-white mt-0.5">O'rmon Bazasi (MVP)</div>
+                            <div class="text-[11px] text-amber-400 mt-0.5">25 ta jihoz qutisi faol</div>
+                        </div>
+                    </div>
+
+                    <!-- Jamoa Tanlash -->
+                    <div>
+                        <label class="text-xs text-slate-400 uppercase font-semibold block mb-2">Jamoangizni tanlang:</label>
+                        <div class="grid grid-cols-2 gap-3">
+                            <button id="btnTeamBlue" onclick="selectTeam('blue')" class="tactical-btn p-3 rounded-xl border-2 border-sky-500 bg-sky-500/15 flex items-center justify-between">
+                                <div class="text-left">
+                                    <div class="font-military font-bold text-base text-sky-400">KO'K JAMOA</div>
+                                    <div class="text-[11px] text-slate-300">4 / 4 Jangchi</div>
+                                </div>
+                                <span class="w-3 h-3 rounded-full bg-sky-400"></span>
+                            </button>
+                            <button id="btnTeamRed" onclick="selectTeam('red')" class="tactical-btn p-3 rounded-xl border border-slate-700 bg-slate-900/60 hover:border-rose-500/60 flex items-center justify-between">
+                                <div class="text-left">
+                                    <div class="font-military font-bold text-base text-rose-400">QIZIL JAMOA</div>
+                                    <div class="text-[11px] text-slate-400">4 / 4 Jangchi</div>
+                                </div>
+                                <span class="w-3 h-3 rounded-full bg-rose-500/50"></span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Xonadagi Ishtirokchilar Ro'yxati -->
+                    <div class="bg-slate-900/60 border border-slate-800 rounded-lg p-3">
+                        <div class="flex justify-between items-center text-xs text-slate-400 mb-2">
+                            <span>Xonadagi o'yinchilar (8/8 Tayyor)</span>
+                            <span class="text-emerald-400">Ping: 24 ms</span>
+                        </div>
+                        <div id="lobbyPlayersList" class="grid grid-cols-2 gap-2 text-xs">
+                            <!-- JS orqali to'ldiriladi -->
+                        </div>
+                    </div>
+
+                    <!-- JANGNI BOSHLASH TUGMASI -->
+                    <button onclick="startMatch()" class="tactical-btn w-full py-4 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-military text-2xl font-bold uppercase tracking-wider shadow-lg shadow-emerald-900/50 border border-emerald-400/40 flex items-center justify-center gap-3">
+                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path d="M6.3 2.841A1.5 1.5 0 004 4.11V15.89a1.5 1.5 0 002.3 1.269l9.344-5.89a1.5 1.5 0 000-2.538L6.3 2.84z"/></svg>
+                        JANGGA KIRISH
+                    </button>
+
+                    <!-- Boshqaruv Qisqacha Yo'riqnomasi -->
+                    <div class="text-[11px] text-slate-400 bg-slate-900/80 rounded-lg p-2.5 border border-slate-800/80 flex flex-wrap justify-between gap-2">
+                        <span><strong class="text-slate-200">W A S D</strong> — Haydash</span>
+                        <span><strong class="text-slate-200">Sichqoncha</strong> — Nishon va Otish</span>
+                        <span><strong class="text-slate-200">E</strong> — Qutini olish</span>
+                        <span><strong class="text-slate-200">1-4</strong> — Jihoz ishlatish</span>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- ==================== 2. JANG MAYDONI VA HUD EKRANI ==================== -->
+    <div id="gameScreen" class="hidden relative w-full h-full bg-slate-950 overflow-hidden">
+        <!-- Asosiy 2D O'yin Kanvasi -->
+        <canvas id="gameCanvas"></canvas>
+
+        <!-- Yuqori Jang HUD Paneli -->
+        <div class="absolute top-3 left-3 right-3 flex items-start justify-between pointer-events-none z-10">
+            <!-- Chap: Chiqish va O'yinchi Statistikasi -->
+            <div class="flex items-center gap-2 pointer-events-auto">
+                <button onclick="abortMatchToMenu()" class="tactical-panel px-3 py-2 rounded-lg text-xs font-semibold text-slate-300 hover:text-white hover:border-rose-500/60 flex items-center gap-1.5">
+                    <svg class="w-4 h-4 text-rose-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M15 19l-7-7 7-7"/></svg>
+                    Garajga qaytish
+                </button>
+                <div class="tactical-panel px-3 py-1.5 rounded-lg hidden sm:flex items-center gap-3 text-xs">
+                    <div>Yo'q qilindi: <strong id="hudKills" class="text-emerald-400 font-military text-base">0</strong></div>
+                    <div class="w-px h-4 bg-slate-700"></div>
+                    <div>Zarar: <strong id="hudDamage" class="text-amber-400 font-military text-base">0</strong></div>
+                </div>
+            </div>
+
+            <!-- Markaz: Jamoa Hisobi va Taymer -->
+            <div class="tactical-panel px-5 py-2 rounded-xl flex items-center gap-5 border-slate-700/80 shadow-xl">
+                <div class="text-center">
+                    <div class="text-[10px] font-bold text-sky-400 uppercase">Ko'k Jamoa</div>
+                    <div id="hudScoreBlue" class="font-military text-2xl sm:text-3xl font-bold text-white leading-none">0</div>
+                </div>
+                <div class="px-3 py-1 bg-slate-900 rounded-lg border border-slate-800 text-center">
+                    <div class="text-[9px] text-slate-400 uppercase tracking-wider">Vaqt</div>
+                    <div id="hudTimer" class="font-military text-lg sm:text-xl font-bold text-amber-400 leading-none">02:30</div>
+                </div>
+                <div class="text-center">
+                    <div class="text-[10px] font-bold text-rose-400 uppercase">Qizil Jamoa</div>
+                    <div id="hudScoreRed" class="font-military text-2xl sm:text-3xl font-bold text-white leading-none">0</div>
+                </div>
+            </div>
+
+            <!-- O'ng: Mini-Xarita (Radar) -->
+            <div class="tactical-panel p-1.5 rounded-xl pointer-events-auto">
+                <canvas id="minimapCanvas" width="130" height="130" class="rounded-lg bg-slate-900 block"></canvas>
+            </div>
+        </div>
+
+        <!-- O'rta-pastki bildirishnoma (Quti yaqinida bo'lganda) -->
+        <div id="lootPrompt" class="hidden absolute bottom-32 left-1/2 -translate-x-1/2 tactical-panel px-4 py-2 rounded-full border-amber-500/60 flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-300 shadow-lg pointer-events-none z-10 animate-bounce">
+            <span class="px-2 py-0.5 bg-amber-500 text-slate-950 font-bold rounded text-xs">E</span>
+            <span id="lootPromptText">Jihoz qutisini olish</span>
+        </div>
+
+        <!-- Jang xabarlari (Kill feed / Tizim xabarlari) -->
+        <div id="killFeed" class="absolute top-20 right-4 flex flex-col items-end gap-1.5 pointer-events-none z-10 max-w-xs">
+            <!-- JS orqali xabarlar chiqadi -->
+        </div>
+
+        <!-- Pastki HUD: Texnika Holati va Inventar (Jihozlar) -->
+        <div class="absolute bottom-3 left-3 right-3 flex flex-col sm:flex-row items-center justify-between gap-3 pointer-events-none z-10">
+            
+            <!-- Texnika HP, Qalqon va Tezlik -->
+            <div class="tactical-panel px-4 py-3 rounded-xl w-full sm:w-80 pointer-events-auto">
+                <div class="flex justify-between items-center mb-1.5">
+                    <span id="hudVehicleName" class="font-military font-bold text-base text-white uppercase">Yengil Harbiy Jeep</span>
+                    <span id="hudSpeedDisplay" class="text-xs font-mono text-sky-400">0 km/s</span>
+                </div>
+                
+                <!-- Chidamlilik (HP) chizig'i -->
+                <div class="mb-2">
+                    <div class="flex justify-between text-[11px] mb-0.5">
+                        <span class="text-slate-400">Zirh / Chidamlilik</span>
+                        <span id="hudHpText" class="font-bold text-emerald-400">100 / 100</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                        <div id="hudHpBar" class="h-full bg-gradient-to-r from-emerald-600 to-emerald-400 transition-all duration-150" style="width: 100%"></div>
+                    </div>
+                </div>
+
+                <!-- Energiya Qalqoni chizig'i -->
+                <div>
+                    <div class="flex justify-between text-[11px] mb-0.5">
+                        <span class="text-slate-400">Energiya Qalqoni</span>
+                        <span id="hudShieldText" class="font-bold text-cyan-400">0</span>
+                    </div>
+                    <div class="w-full h-1.5 bg-slate-900 rounded-full overflow-hidden border border-slate-800">
+                        <div id="hudShieldBar" class="h-full bg-cyan-400 transition-all duration-150" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Inventar Slotlari (Olish, Ishlatish, Tashlash) -->
+            <div class="tactical-panel px-4 py-2.5 rounded-xl pointer-events-auto flex flex-col items-center">
+                <div class="text-[10px] text-slate-400 uppercase tracking-wider mb-1.5 flex items-center gap-2">
+                    <span>Texnika Jihozlari (1-4: Ishlatish | <span class="text-rose-400">×</span>: Yerga tashlash)</span>
+                </div>
+                <div id="hudInventorySlots" class="flex items-center gap-2.5">
+                    <!-- JS orqali texnika sig'imiga qarab 2, 3 yoki 4 ta slot chiziladi -->
+                </div>
+            </div>
+
+            <!-- Mobil / Sensorli Boshqaruv Tugmalari (faqat kichik ekranlarda ko'rinadi) -->
+            <div class="flex sm:hidden items-center gap-2 pointer-events-auto">
+                <button ontouchstart="mobilePickup()" onclick="mobilePickup()" class="px-4 py-3 bg-amber-600 text-white font-bold rounded-xl text-xs shadow-lg">
+                    QUTINI OLISH (E)
+                </button>
+            </div>
+        </div>
+
+        <!-- Qayta Kirish (Respawn) Ekrani -->
+        <div id="respawnOverlay" class="hidden absolute inset-0 bg-slate-950/75 backdrop-blur-sm flex flex-col items-center justify-center z-20">
+            <div class="tactical-panel p-6 rounded-2xl text-center max-w-sm border-rose-500/40">
+                <div class="text-rose-500 font-military text-3xl font-bold uppercase mb-1">TEXNIKA ISHDAN CHIQDI!</div>
+                <p class="text-sm text-slate-300 mb-4">Zaxira texnika jang maydoniga tayyorlanmoqda...</p>
+                <div class="w-16 h-16 rounded-full border-4 border-emerald-500 flex items-center justify-center mx-auto mb-2">
+                    <span id="respawnTimerText" class="font-military text-3xl font-bold text-white">3</span>
+                </div>
+                <span class="text-xs text-slate-400">soniyadan so'ng qayta kirasiz</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== 3. JANG YAKUNI VA MUKOFOT OYNASI ==================== -->
+    <div id="resultModal" class="hidden fixed inset-0 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 z-50">
+        <div class="tactical-panel max-w-md w-full rounded-2xl p-6 border-slate-700 text-center shadow-2xl">
+            <div id="resultBadge" class="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 mb-2">
+                Jang Yakunlandi
+            </div>
+            <h2 id="resultTitle" class="font-military text-4xl font-bold text-white uppercase mb-1">G'ALABA!</h2>
+            <p id="resultSubtitle" class="text-sm text-slate-400 mb-5">Sizning jamoangiz jang maydonida ustunlikka erishdi.</p>
+
+            <!-- Jang Statistikasi -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 mb-5 grid grid-cols-3 gap-2 text-center">
+                <div>
+                    <div class="text-[11px] text-slate-400">Yo'q qilingan</div>
+                    <div id="resKills" class="font-military text-2xl font-bold text-white">0</div>
+                </div>
+                <div class="border-x border-slate-800">
+                    <div class="text-[11px] text-slate-400">Yetkazilgan zarar</div>
+                    <div id="resDamage" class="font-military text-2xl font-bold text-amber-400">0</div>
+                </div>
+                <div>
+                    <div class="text-[11px] text-slate-400">Jamoaviy yordam</div>
+                    <div id="resSupport" class="font-military text-2xl font-bold text-sky-400">0</div>
+                </div>
+            </div>
+
+            <!-- Mukofot Hisob-kitobi (Server tomonidan tasdiqlangan) -->
+            <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 mb-6">
+                <div class="text-xs text-amber-300 uppercase font-semibold">Jang Mukofoti (Hamyonga qo'shildi)</div>
+                <div id="resRewardAmount" class="font-military text-3xl font-bold text-amber-400 mt-1">+ 3 500 ₽</div>
+                <div class="text-[11px] text-slate-400 mt-1">Yangi balans: <strong id="resNewBalance" class="text-white">53 500 ₽</strong></div>
+            </div>
+
+            <button onclick="returnToGarageFromResult()" class="tactical-btn w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-military text-xl font-bold uppercase tracking-wider shadow-lg">
+                Garajga Qaytish
+            </button>
+        </div>
+    </div>
+
+    <!-- Xabar berish uchun Toast bildirishnoma -->
+    <div id="toastMessage" class="fixed bottom-5 right-5 tactical-panel px-4 py-3 rounded-xl border-emerald-500/50 text-sm text-white shadow-xl transform translate-y-20 opacity-0 transition-all duration-300 z-50 pointer-events-none">
+        Xabar matni
+    </div>
+
+<script>
+/**
+ * ============================================================================
+ * PO'LAT QALQON 2D — HARBIY TEXNIKALAR O'YINI (MVP PROTOTIP)
+ * Texnik Topshiriq (TZ) asosida ishlab chiqilgan.
+ * ============================================================================
+ */
+
+// ==================== 1. O'YIN MA'LUMOTLARI VA BALANS KONFIGURATSIYASI ====================
+
+const VEHICLES_DATA = [
+    {
+        id: 'jeep',
+        name: 'Taktik Harbiy Jeep',
+        category: 'Yengil Texnika',
+        price: 0, // Boshlang'ich bepul texnika (Himoyalangan imkoniyat)
+        maxHp: 110,
+        speed: 255,
+        turnSpeed: 3.4,
+        turretTurnSpeed: 6.5,
+        damage: 18,
+        fireRate: 0.28, // soniyada
+        bulletSpeed: 720,
+        splashRadius: 0,
+        slots: 2,
+        hullColor: '#4d6b3c',
+        accentColor: '#364d29',
+        radius: 20,
+        desc: 'Yuqori tezlik va chaqqon burilishga ega razvedka mashinasi. Resurs yig\'ish uchun juda qulay.',
+        statsDisplay: { hp: '110', hpPct: 38, speed: 'Juda yuqori', speedPct: 95, dmg: '18 (Tezkor)', dmgPct: 35, fire: '0.28s', firePct: 85 }
+    },
+    {
+        id: 'bmp2',
+        name: 'BMP-2 (Jangovar Mashina)',
+        category: 'O\'rta Zirhli',
+        price: 15000,
+        maxHp: 190,
+        speed: 195,
+        turnSpeed: 2.5,
+        turretTurnSpeed: 4.8,
+        damage: 26,
+        fireRate: 0.35,
+        bulletSpeed: 680,
+        splashRadius: 15,
+        slots: 3,
+        hullColor: '#3f5a47',
+        accentColor: '#293d2f',
+        radius: 24,
+        desc: 'Tezlik va zirh o\'rtasidagi muvozanat. Avtomatik to\'pi o\'rta masofada xavfli.',
+        statsDisplay: { hp: '190', hpPct: 65, speed: 'O\'rtacha', speedPct: 68, dmg: '26 (Avto)', dmgPct: 58, fire: '0.35s', firePct: 70 }
+    },
+    {
+        id: 'tank',
+        name: 'Og\'ir Tank T-90M',
+        category: 'Og\'ir Zirhli Tank',
+        price: 30000,
+        maxHp: 310,
+        speed: 140,
+        turnSpeed: 1.8,
+        turretTurnSpeed: 3.2,
+        damage: 68,
+        fireRate: 1.05,
+        bulletSpeed: 620,
+        splashRadius: 55, // Portlash radiusi
+        slots: 4,
+        hullColor: '#3b4938',
+        accentColor: '#242e22',
+        radius: 28,
+        desc: 'Qalin zirh va kuchli portlovchi snaryadlar. 4 ta jihoz sig\'imiga ega og\'ir zarba kuchi.',
+        statsDisplay: { hp: '310', hpPct: 100, speed: 'Sekin', speedPct: 45, dmg: '68 (Portlovchi)', dmgPct: 95, fire: '1.05s', firePct: 35 }
+    }
+];
+
+// Jihozlar va Resurslar (TZ 5-bo'lim: Oddiy, Kamyob, Maxsus)
+const LOOT_TYPES = [
+    {
+        id: 'repair',
+        name: 'Ta\'mirlash to\'plami',
+        rarity: 'Oddiy',
+        rarityColor: '#94a3b8', // Kulrang/yashil
+        badgeBg: 'bg-slate-700 text-slate-200',
+        icon: '🔧',
+        shortName: 'Ta\'mir',
+        desc: '+75 HP tiklaydi'
+    },
+    {
+        id: 'nitro',
+        name: 'Tezlik kuchaytirgich',
+        rarity: 'Oddiy',
+        rarityColor: '#38bdf8', // Moviy
+        badgeBg: 'bg-sky-900/80 text-sky-300',
+        icon: '⚡',
+        shortName: 'Nitro',
+        desc: '6 soniya +45% tezlik'
+    },
+    {
+        id: 'shield',
+        name: 'Energiya qalqoni',
+        rarity: 'Kamyob',
+        rarityColor: '#22d3ee', // Firuza
+        badgeBg: 'bg-cyan-900/80 text-cyan-300',
+        icon: '🛡️',
+        shortName: 'Qalqon',
+        desc: '+80 vaqtinchalik qalqon'
+    },
+    {
+        id: 'overcharge',
+        name: 'Plazma snaryadlar',
+        rarity: 'Maxsus',
+        rarityColor: '#f59e0b', // Oltin
+        badgeBg: 'bg-amber-900/80 text-amber-300',
+        icon: '🔥',
+        shortName: 'Plazma',
+        desc: '8 soniya +60% zarar va tez otish'
+    }
+];
+
+// ==================== 2. DOIMIY PROFIL, HAMYON VA GARAJ (LOCALSTORAGE) ====================
+
+const STORAGE_KEY = 'polat_qalqon_profile_v1';
+
+let playerProfile = {
+    name: 'Komandir_UZ',
+    balance: 50000, // TZ 7.5: Boshlang'ich kapital 50 000 o'yin puli
+    ownedVehicles: ['jeep'],
+    selectedVehicleId: 'jeep',
+    selectedTeam: 'blue',
+    roomCode: 'XONA-' + Math.floor(100 + Math.random() * 899),
+    totalKills: 0,
+    matchesPlayed: 0
+};
+
+function loadProfile() {
+    try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+            const parsed = JSON.parse(saved);
+            playerProfile = { ...playerProfile, ...parsed };
+            // Himoyalangan boshlang'ich imkoniyat (TZ 7.1): Jeep har doim mavjud bo'lishi shart
+            if (!playerProfile.ownedVehicles.includes('jeep')) {
+                playerProfile.ownedVehicles.push('jeep');
+            }
+        }
+    } catch (e) {
+        console.warn('Profilni yuklashda xatolik:', e);
+    }
+    document.getElementById('playerNameInput').value = playerProfile.name;
+    document.getElementById('roomCodeText').innerText = playerProfile.roomCode;
+}
+
+function saveProfile() {
+    try {
+        const nameVal = document.getElementById('playerNameInput').value.trim();
+        if (nameVal) playerProfile.name = nameVal;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(playerProfile));
+    } catch (e) {
+        console.warn('Profilni saqlashda xatolik:', e);
+    }
+}
+
+function showToast(msg, isError = false) {
+    const toast = document.getElementById('toastMessage');
+    toast.innerText = msg;
+    toast.className = `fixed bottom-5 right-5 tactical-panel px-4 py-3 rounded-xl text-sm text-white shadow-xl transition-all duration-300 z-50 pointer-events-none ${
+        isError ? 'border-rose-500 bg-rose-950/90' : 'border-emerald-500 bg-slate-900/95'
+    }`;
+    toast.classList.remove('translate-y-20', 'opacity-0');
+    setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+    }, 2600);
+}
+
+// ==================== 3. GARAJ VA LOBBY UI BOSHQARUVI ====================
+
+let viewingVehicleId = 'jeep';
+
+function formatMoney(num) {
+    return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+}
+
+function renderGarageUI() {
+    document.getElementById('walletBalanceDisplay').innerText = formatMoney(playerProfile.balance);
+    const container = document.getElementById('vehicleCardsContainer');
+    container.innerHTML = '';
+
+    VEHICLES_DATA.forEach(veh => {
+        const isOwned = playerProfile.ownedVehicles.includes(veh.id);
+        const isEquipped = playerProfile.selectedVehicleId === veh.id;
+        const isViewing = viewingVehicleId === veh.id;
+
+        const card = document.createElement('div');
+        card.onclick = () => {
+            viewingVehicleId = veh.id;
+            if (isOwned) {
+                playerProfile.selectedVehicleId = veh.id;
+                saveProfile();
+            }
+            renderGarageUI();
+            renderLobbyPlayers();
+        };
+
+        card.className = `cursor-pointer rounded-xl p-4 transition-all border relative flex flex-col justify-between ${
+            isViewing 
+                ? 'bg-slate-800/95 border-emerald-500 shadow-lg shadow-emerald-950/50' 
+                : 'bg-slate-900/80 border-slate-800 hover:border-slate-700'
+        }`;
+
+        // Yuqori holat nishoni
+        let statusBadge = '';
+        if (isEquipped) {
+            statusBadge = `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-emerald-500 text-slate-950">Tanlangan</span>`;
+        } else if (isOwned) {
+            statusBadge = `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-slate-700 text-slate-200">Garajda bor</span>`;
+        } else {
+            statusBadge = `<span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40">${formatMoney(veh.price)} ₽</span>`;
+        }
+
+        card.innerHTML = `
+            <div>
+                <div class="flex justify-between items-center mb-3">
+                    <span class="text-[11px] text-slate-400">${veh.category}</span>
+                    ${statusBadge}
+                </div>
+                <!-- Texnika Top-Down Mini Prevyu Kanvas -->
+                <div class="w-full h-24 bg-slate-950/80 rounded-lg border border-slate-800/80 flex items-center justify-center mb-3 overflow-hidden">
+                    <canvas id="preview_${veh.id}" width="120" height="80"></canvas>
+                </div>
+                <h3 class="font-military text-lg font-bold text-white leading-tight">${veh.name}</h3>
+            </div>
+            <div class="mt-3 pt-2.5 border-t border-slate-800/80 flex justify-between text-[11px] text-slate-400">
+                <span>Zirh: <strong class="text-slate-200">${veh.maxHp}</strong></span>
+                <span>Sig'im: <strong class="text-amber-400">${veh.slots} slot</strong></span>
+            </div>
+        `;
+        container.appendChild(card);
+
+        // Mini kanvasga texnikani chizish
+        setTimeout(() => {
+            const pCanvas = document.getElementById(`preview_${veh.id}`);
+            if (pCanvas) {
+                const pCtx = pCanvas.getContext('2d');
+                pCtx.clearRect(0, 0, 120, 80);
+                drawVehicleTopDown(pCtx, 60, 40, -Math.PI / 6, -Math.PI / 6, veh, '#38bdf8', 0, false);
+            }
+        }, 0);
+    });
+
+    // Tanlangan texnika tafsilotlarini yangilash
+    const activeVeh = VEHICLES_DATA.find(v => v.id === viewingVehicleId) || VEHICLES_DATA[0];
+    document.getElementById('selectedVehBadge').innerText = activeVeh.category;
+    document.getElementById('selectedVehSlots').innerText = `${activeVeh.slots} ta jihoz`;
+    document.getElementById('selectedVehTitle').innerText = activeVeh.name;
+    document.getElementById('selectedVehDesc').innerText = activeVeh.desc;
+
+    document.getElementById('statHpText').innerText = activeVeh.statsDisplay.hp;
+    document.getElementById('statHpBar').style.width = activeVeh.statsDisplay.hpPct + '%';
+    document.getElementById('statSpeedText').innerText = activeVeh.statsDisplay.speed;
+    document.getElementById('statSpeedBar').style.width = activeVeh.statsDisplay.speedPct + '%';
+    document.getElementById('statDmgText').innerText = activeVeh.statsDisplay.dmg;
+    document.getElementById('statDmgBar').style.width = activeVeh.statsDisplay.dmgPct + '%';
+    document.getElementById('statFireRateText').innerText = activeVeh.statsDisplay.fire;
+    document.getElementById('statFireRateBar').style.width = activeVeh.statsDisplay.firePct + '%';
+
+    const actionArea = document.getElementById('selectedVehActionArea');
+    const isOwned = playerProfile.ownedVehicles.includes(activeVeh.id);
+    const isEquipped = playerProfile.selectedVehicleId === activeVeh.id;
+
+    if (isEquipped) {
+        actionArea.innerHTML = `
+            <div class="px-4 py-2 rounded-lg bg-emerald-500/20 border border-emerald-500/40 text-emerald-400 text-sm font-semibold flex items-center gap-2">
+                <span>✓</span> Jangga tayyorlangan
+            </div>
+        `;
+    } else if (isOwned) {
+        actionArea.innerHTML = `
+            <button onclick="equipVehicle('${activeVeh.id}')" class="tactical-btn px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-sm">
+                Jangga Tanlash
+            </button>
+        `;
+    } else {
+        const canAfford = playerProfile.balance >= activeVeh.price;
+        actionArea.innerHTML = `
+            <button onclick="buyVehicle('${activeVeh.id}')" class="tactical-btn px-5 py-2.5 rounded-lg font-semibold text-sm flex items-center gap-2 ${
+                canAfford 
+                    ? 'bg-amber-500 hover:bg-amber-400 text-slate-950 shadow-lg shadow-amber-500/20' 
+                    : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+            }">
+                <span>Sotib olish:</span>
+                <span class="font-military font-bold text-base">${formatMoney(activeVeh.price)} ₽</span>
+            </button>
+        `;
+    }
+}
+
+function equipVehicle(vehId) {
+    if (playerProfile.ownedVehicles.includes(vehId)) {
+        playerProfile.selectedVehicleId = vehId;
+        saveProfile();
+        renderGarageUI();
+        renderLobbyPlayers();
+        showToast('Texnika jang uchun tanlandi!');
+    }
+}
+
+function buyVehicle(vehId) {
+    const veh = VEHICLES_DATA.find(v => v.id === vehId);
+    if (!veh) return;
+    if (playerProfile.ownedVehicles.includes(vehId)) return;
+
+    if (playerProfile.balance >= veh.price) {
+        playerProfile.balance -= veh.price;
+        playerProfile.ownedVehicles.push(vehId);
+        playerProfile.selectedVehicleId = vehId;
+        saveProfile();
+        renderGarageUI();
+        renderLobbyPlayers();
+        showToast(`Tabriklaymiz! "${veh.name}" garajingizga qo'shildi!`);
+    } else {
+        showToast('Mablag\' yetarli emas! Janglarda qatnashib pul ishlang.', true);
+    }
+}
+
+function selectTeam(team) {
+    playerProfile.selectedTeam = team;
+    saveProfile();
+
+    const btnBlue = document.getElementById('btnTeamBlue');
+    const btnRed = document.getElementById('btnTeamRed');
+
+    if (team === 'blue') {
+        btnBlue.className = 'tactical-btn p-3 rounded-xl border-2 border-sky-500 bg-sky-500/15 flex items-center justify-between';
+        btnRed.className = 'tactical-btn p-3 rounded-xl border border-slate-700 bg-slate-900/60 hover:border-rose-500/60 flex items-center justify-between';
+    } else {
+        btnRed.className = 'tactical-btn p-3 rounded-xl border-2 border-rose-500 bg-rose-500/15 flex items-center justify-between';
+        btnBlue.className = 'tactical-btn p-3 rounded-xl border border-slate-700 bg-slate-900/60 hover:border-sky-500/60 flex items-center justify-between';
+    }
+    renderLobbyPlayers();
+}
+
+function generateNewRoom() {
+    playerProfile.roomCode = 'XONA-' + Math.floor(100 + Math.random() * 899);
+    document.getElementById('roomCodeText').innerText = playerProfile.roomCode;
+    saveProfile();
+    showToast(`Yangi xona yaratildi: ${playerProfile.roomCode}`);
+}
+
+function copyRoomCode() {
+    const code = playerProfile.roomCode;
+    const tempInput = document.createElement('input');
+    tempInput.value = code;
+    document.body.appendChild(tempInput);
+    tempInput.select();
+    document.execCommand('copy');
+    document.body.removeChild(tempInput);
+    showToast(`Xona kodi nusxalandi: ${code}`);
+}
+
+const BOT_NAMES_BLUE = ['Temur_07', 'Sardor_Tank', 'Burgut_UZ', 'Alpomish'];
+const BOT_NAMES_RED = ['Qoplon_99', 'Bo\'ri_V', 'Tornado_X', 'Lochin_Pro'];
+
+function renderLobbyPlayers() {
+    const list = document.getElementById('lobbyPlayersList');
+    const pName = document.getElementById('playerNameInput').value.trim() || playerProfile.name;
+    const pVeh = VEHICLES_DATA.find(v => v.id === playerProfile.selectedVehicleId)?.name.split(' ')[0] || 'Jeep';
+
+    let bluePlayers = [...BOT_NAMES_BLUE];
+    let redPlayers = [...BOT_NAMES_RED];
+
+    if (playerProfile.selectedTeam === 'blue') {
+        bluePlayers[0] = `${pName} (${pVeh})`;
+    } else {
+        redPlayers[0] = `${pName} (${pVeh})`;
+    }
+
+    let html = '';
+    for (let i = 0; i < 4; i++) {
+        const isMeBlue = playerProfile.selectedTeam === 'blue' && i === 0;
+        const isMeRed = playerProfile.selectedTeam === 'red' && i === 0;
+        html += `
+            <div class="px-2 py-1 rounded bg-sky-950/40 border border-sky-800/40 text-sky-300 truncate ${isMeBlue ? 'font-bold text-white border-sky-400' : ''}">
+                ● ${bluePlayers[i]}
+            </div>
+            <div class="px-2 py-1 rounded bg-rose-950/40 border border-rose-800/40 text-rose-300 truncate ${isMeRed ? 'font-bold text-white border-rose-400' : ''}">
+                ● ${redPlayers[i]}
+            </div>
+        `;
+    }
+    list.innerHTML = html;
+}
+
+document.getElementById('playerNameInput').addEventListener('input', () => {
+    saveProfile();
+    renderLobbyPlayers();
+});
+
+// ==================== 4. 2D O'YIN DVIGATELI VA JANG MAYDONI ====================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const miniCanvas = document.getElementById('minimapCanvas');
+const miniCtx = miniCanvas.getContext('2d');
+
+// Xarita o'lchamlari (O'rmon xaritasi - TZ 3.2)
+const MAP_WIDTH = 2400;
+const MAP_HEIGHT = 2400;
+
+let gameState = {
+    running: false,
+    timeRemaining: 150, // 2 daqiqa 30 soniya
+    scoreBlue: 0,
+    scoreRed: 0,
+    vehicles: [],
+    bullets: [],
+    crates: [],
+    obstacles: [],
+    particles: [],
+    tireTracks: [],
+    camera: { x: 0, y: 0 },
+    keys: {},
+    mouse: { x: 0, y: 0, worldX: 0, worldY: 0, down: false },
+    lastTime: 0,
+    playerStats: { kills: 0, damage: 0, support: 0 }
+};
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resizeCanvas);
+
+// Xarita to'siqlarini yaratish (O'rmon: daraxtlar, qoyalar, suv havzasi, bazalar)
+function generateForestMap() {
+    gameState.obstacles = [];
+    gameState.tireTracks = [];
+    gameState.particles = [];
+    gameState.bullets = [];
+    gameState.crates = [];
+
+    // Markaziy suv havzasi (ko'l)
+    gameState.obstacles.push({
+        type: 'water',
+        x: MAP_WIDTH / 2,
+        y: MAP_HEIGHT / 2,
+        radius: 145
+    });
+
+    // Qoyalar va daraxtlar (Bazalar atrofini ochiq qoldiramiz)
+    const safeZones = [
+        { x: 280, y: MAP_HEIGHT / 2, r: 260 }, // Ko'k baza
+        { x: MAP_WIDTH - 280, y: MAP_HEIGHT / 2, r: 260 }, // Qizil baza
+        { x: MAP_WIDTH / 2, y: MAP_HEIGHT / 2, r: 220 } // Markaziy ko'l atrofi
+    ];
+
+    for (let i = 0; i < 65; i++) {
+        const isRock = i % 3 === 0;
+        const radius = isRock ? (28 + Math.random() * 22) : (24 + Math.random() * 16);
+        const x = 140 + Math.random() * (MAP_WIDTH - 280);
+        const y = 140 + Math.random() * (MAP_HEIGHT - 280);
+
+        let tooClose = false;
+        for (const sz of safeZones) {
+            if (Math.hypot(x - sz.x, y - sz.y) < sz.r + radius) {
+                tooClose = true;
+                break;
+            }
+        }
+        for (const obs of gameState.obstacles) {
+            if (Math.hypot(x - obs.x, y - obs.y) < obs.radius + radius + 35) {
+                tooClose = true;
+                break;
+            }
+        }
+
+        if (!tooClose) {
+            gameState.obstacles.push({
+                type: isRock ? 'rock' : 'tree',
+                x,
+                y,
+                radius,
+                hp: isRock ? 9999 : 60
+            });
+        }
+    }
+
+    // Xarita bo'ylab 25 ta resurs va jihoz qutilarini joylashtirish
+    for (let i = 0; i < 25; i++) {
+        spawnLootCrate();
+    }
+}
+
+function spawnLootCrate(customX = null, customY = null, customItem = null) {
+    const item = customItem || LOOT_TYPES[Math.floor(Math.random() * LOOT_TYPES.length)];
+    let x = customX;
+    let y = customY;
+
+    if (x === null || y === null) {
+        for (let attempt = 0; attempt < 20; attempt++) {
+            x = 180 + Math.random() * (MAP_WIDTH - 360);
+            y = 180 + Math.random() * (MAP_HEIGHT - 360);
+            let blocked = false;
+            for (const obs of gameState.obstacles) {
+                if (Math.hypot(x - obs.x, y - obs.y) < obs.radius + 30) {
+                    blocked = true;
+                    break;
+                }
+            }
+            if (!blocked) break;
+        }
+    }
+
+    gameState.crates.push({
+        id: Math.random().toString(36).substr(2, 9),
+        x,
+        y,
+        item,
+        spawnTime: performance.now(),
+        pulse: Math.random() * Math.PI * 2
+    });
+}
+
+// Texnika obyektini yaratish (O'yinchi va Botlar uchun)
+function createVehicleEntity(id, name, team, vehTypeId, isPlayer = false) {
+    const spec = VEHICLES_DATA.find(v => v.id === vehTypeId) || VEHICLES_DATA[0];
+    const spawnX = team === 'blue' ? (180 + Math.random() * 160) : (MAP_WIDTH - 180 - Math.random() * 160);
+    const spawnY = (MAP_HEIGHT / 2 - 250) + Math.random() * 500;
+
+    return {
+        id,
+        name,
+        team,
+        isPlayer,
+        spec,
+        x: spawnX,
+        y: spawnY,
+        vx: 0,
+        vy: 0,
+        speed: 0,
+        angle: team === 'blue' ? 0 : Math.PI,
+        turretAngle: team === 'blue' ? 0 : Math.PI,
+        hp: spec.maxHp,
+        maxHp: spec.maxHp,
+        shield: 0,
+        dead: false,
+        respawnTimer: 0,
+        fireCooldown: 0,
+        inventory: [], // Cheklangan jihoz slotlari
+        buffs: {
+            nitro: 0,
+            overcharge: 0
+        },
+        aiTimer: 0,
+        aiTargetAngle: team === 'blue' ? 0 : Math.PI,
+        trackTimer: 0
+    };
+}
+
+function startMatch() {
+    saveProfile();
+    document.getElementById('menuScreen').classList.add('hidden');
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('gameScreen').classList.remove('hidden');
+
+    resizeCanvas();
+    generateForestMap();
+
+    gameState.running = true;
+    gameState.timeRemaining = 150;
+    gameState.scoreBlue = 0;
+    gameState.scoreRed = 0;
+    gameState.playerStats = { kills: 0, damage: 0, support: 0 };
+    gameState.vehicles = [];
+
+    document.getElementById('killFeed').innerHTML = '';
+    document.getElementById('respawnOverlay').classList.add('hidden');
+
+    const pName = playerProfile.name || 'Komandir_UZ';
+    const pTeam = playerProfile.selectedTeam;
+    const pVeh = playerProfile.selectedVehicleId;
+
+    // O'yinchini qo'shish
+    const playerEntity = createVehicleEntity('player', pName, pTeam, pVeh, true);
+    gameState.vehicles.push(playerEntity);
+
+    // Jamoa va raqib botlarini qo'shish (4v4)
+    const vehPool = ['jeep', 'bmp2', 'tank'];
+    let blueCount = pTeam === 'blue' ? 1 : 0;
+    let redCount = pTeam === 'red' ? 1 : 0;
+
+    for (let i = blueCount; i < 4; i++) {
+        const bVeh = vehPool[i % vehPool.length];
+        gameState.vehicles.push(createVehicleEntity(`bot_b_${i}`, BOT_NAMES_BLUE[i], 'blue', bVeh, false));
+    }
+    for (let i = redCount; i < 4; i++) {
+        const rVeh = vehPool[(i + 1) % vehPool.length];
+        gameState.vehicles.push(createVehicleEntity(`bot_r_${i}`, BOT_NAMES_RED[i], 'red', rVeh, false));
+    }
+
+    updateInventoryHUD();
+    addKillFeedMessage(`Jang boshlandi! Xona: ${playerProfile.roomCode}`, 'text-emerald-400');
+
+    gameState.lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+}
+
+function abortMatchToMenu() {
+    gameState.running = false;
+    document.getElementById('gameScreen').classList.add('hidden');
+    document.getElementById('menuScreen').classList.remove('hidden');
+    renderGarageUI();
+}
+
+// ==================== 5. JIHOZLARNI OLISH, ISHLATISH VA TASHLASH ====================
+
+function getPlayerVehicle() {
+    return gameState.vehicles.find(v => v.isPlayer);
+}
+
+function tryPickupNearbyCrate(veh) {
+    if (!veh || veh.dead) return false;
+    if (veh.inventory.length >= veh.spec.slots) {
+        if (veh.isPlayer) showToast('Texnika jihoz sig\'imi to\'la! Avval birortasini ishlating yoki tashlang.', true);
+        return false;
+    }
+
+    let nearestIdx = -1;
+    let minDist = 68;
+
+    for (let i = 0; i < gameState.crates.length; i++) {
+        const c = gameState.crates[i];
+        const d = Math.hypot(veh.x - c.x, veh.y - c.y);
+        if (d < minDist) {
+            minDist = d;
+            nearestIdx = i;
+        }
+    }
+
+    if (nearestIdx !== -1) {
+        const crate = gameState.crates.splice(nearestIdx, 1)[0];
+        veh.inventory.push(crate.item);
+        if (veh.isPlayer) {
+            updateInventoryHUD();
+            showToast(`Olindi: ${crate.item.name} (${crate.item.rarity})`);
+        }
+        // Yangi quti xaritada paydo bo'lishi uchun
+        setTimeout(() => {
+            if (gameState.running && gameState.crates.length < 25) spawnLootCrate();
+        }, 5000);
+        return true;
+    }
+    return false;
+}
+
+function useInventorySlot(slotIndex) {
+    const veh = getPlayerVehicle();
+    if (!veh || veh.dead || !veh.inventory[slotIndex]) return;
+
+    const item = veh.inventory.splice(slotIndex, 1)[0];
+    applyItemEffect(veh, item);
+    updateInventoryHUD();
+}
+
+function dropInventorySlot(slotIndex, event) {
+    if (event) event.stopPropagation();
+    const veh = getPlayerVehicle();
+    if (!veh || veh.dead || !veh.inventory[slotIndex]) return;
+
+    const item = veh.inventory.splice(slotIndex, 1)[0];
+    // Texnika orqasiga yerga tashlash (boshqa o'yinchilar olishi uchun - TZ 5)
+    const dropX = veh.x - Math.cos(veh.angle) * 48;
+    const dropY = veh.y - Math.sin(veh.angle) * 48;
+    spawnLootCrate(dropX, dropY, item);
+
+    updateInventoryHUD();
+    showToast(`Tashlandi: ${item.name}`);
+}
+
+function applyItemEffect(veh, item) {
+    if (item.id === 'repair') {
+        const heal = 75;
+        veh.hp = Math.min(veh.maxHp, veh.hp + heal);
+        if (veh.isPlayer) {
+            gameState.playerStats.support += 15;
+            showToast(`Texnika ta'mirlandi (+${heal} HP)`);
+        }
+        spawnParticles(veh.x, veh.y, '#10b981', 12);
+    } else if (item.id === 'nitro') {
+        veh.buffs.nitro = 6.0;
+        if (veh.isPlayer) showToast('Tezlik kuchaytirgich faollashdi (6 soniya)!');
+        spawnParticles(veh.x, veh.y, '#38bdf8', 12);
+    } else if (item.id === 'shield') {
+        veh.shield = Math.min(100, veh.shield + 80);
+        if (veh.isPlayer) {
+            gameState.playerStats.support += 20;
+            showToast('Energiya qalqoni yoqildi (+80)!');
+        }
+        spawnParticles(veh.x, veh.y, '#22d3ee', 14);
+    } else if (item.id === 'overcharge') {
+        veh.buffs.overcharge = 8.0;
+        if (veh.isPlayer) showToast('Plazma snaryadlar faollashdi (8 soniya)!');
+        spawnParticles(veh.x, veh.y, '#f59e0b', 14);
+    }
+}
+
+function updateInventoryHUD() {
+    const veh = getPlayerVehicle();
+    const container = document.getElementById('hudInventorySlots');
+    if (!veh || !container) return;
+
+    container.innerHTML = '';
+    for (let i = 0; i < veh.spec.slots; i++) {
+        const item = veh.inventory[i];
+        const slotEl = document.createElement('div');
+        if (item) {
+            slotEl.onclick = () => useInventorySlot(i);
+            slotEl.className = 'relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-800/95 border-2 border-amber-500/70 hover:border-emerald-400 cursor-pointer flex flex-col items-center justify-center p-1 transition-all group';
+            slotEl.title = `${item.name}: ${item.desc}`;
+            slotEl.innerHTML = `
+                <span class="absolute top-1 left-1.5 text-[10px] font-bold text-slate-400">${i + 1}</span>
+                <button onclick="dropInventorySlot(${i}, event)" title="Yerga tashlash" class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold flex items-center justify-center shadow">×</button>
+                <span class="text-xl leading-none">${item.icon}</span>
+                <span class="text-[9px] font-semibold text-slate-200 mt-1 truncate w-full text-center">${item.shortName}</span>
+            `;
+        } else {
+            slotEl.className = 'relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl bg-slate-900/70 border border-dashed border-slate-700 flex flex-col items-center justify-center text-slate-600';
+            slotEl.innerHTML = `
+                <span class="absolute top-1 left-1.5 text-[10px] font-bold">${i + 1}</span>
+                <span class="text-[10px]">Bo'sh</span>
+            `;
+        }
+        container.appendChild(slotEl);
+    }
+}
+
+function mobilePickup() {
+    const veh = getPlayerVehicle();
+    if (veh) tryPickupNearbyCrate(veh);
+}
+
+// ==================== 6. KLAVIATURA VA SICHQONCHA BOSHQARUVI ====================
+
+window.addEventListener('keydown', (e) => {
+    const code = e.code;
+    gameState.keys[code] = true;
+
+    if (!gameState.running) return;
+    const player = getPlayerVehicle();
+    if (!player || player.dead) return;
+
+    if (code === 'KeyE' || code === 'KeyF') {
+        tryPickupNearbyCrate(player);
+    } else if (code === 'Digit1') {
+        useInventorySlot(0);
+    } else if (code === 'Digit2') {
+        useInventorySlot(1);
+    } else if (code === 'Digit3') {
+        useInventorySlot(2);
+    } else if (code === 'Digit4') {
+        useInventorySlot(3);
+    }
+});
+
+window.addEventListener('keyup', (e) => {
+    gameState.keys[e.code] = false;
+});
+
+canvas.addEventListener('mousemove', (e) => {
+    const rect = canvas.getBoundingClientRect();
+    gameState.mouse.x = e.clientX - rect.left;
+    gameState.mouse.y = e.clientY - rect.top;
+});
+
+canvas.addEventListener('mousedown', (e) => {
+    if (e.button === 0) gameState.mouse.down = true;
+});
+
+window.addEventListener('mouseup', (e) => {
+    if (e.button === 0) gameState.mouse.down = false;
+});
+
+// ==================== 7. FIZIKA, AI BOTLAR VA JANG LOGIKASI ====================
+
+function normalizeAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a < -Math.PI) a += Math.PI * 2;
+    return a;
+}
+
+function fireWeapon(veh) {
+    if (veh.fireCooldown > 0 || veh.dead) return;
+
+    const isOvercharged = veh.buffs.overcharge > 0;
+    veh.fireCooldown = isOvercharged ? veh.spec.fireRate * 0.65 : veh.spec.fireRate;
+
+    const barrelLength = veh.spec.radius + 14;
+    const muzzleX = veh.x + Math.cos(veh.turretAngle) * barrelLength;
+    const muzzleY = veh.y + Math.sin(veh.turretAngle) * barrelLength;
+
+    const dmg = isOvercharged ? Math.round(veh.spec.damage * 1.6) : veh.spec.damage;
+
+    gameState.bullets.push({
+        ownerId: veh.id,
+        ownerName: veh.name,
+        team: veh.team,
+        x: muzzleX,
+        y: muzzleY,
+        vx: Math.cos(veh.turretAngle) * veh.spec.bulletSpeed,
+        vy: Math.sin(veh.turretAngle) * veh.spec.bulletSpeed,
+        damage: dmg,
+        splashRadius: veh.spec.splashRadius,
+        isPlazma: isOvercharged,
+        life: 1.4
+    });
+
+    // Otish effekti (Muzzle flash)
+    spawnParticles(muzzleX, muzzleY, isOvercharged ? '#f59e0b' : '#fde047', 5);
+}
+
+function spawnParticles(x, y, color, count = 8) {
+    for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 30 + Math.random() * 110;
+        gameState.particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color,
+            size: 2.5 + Math.random() * 3.5,
+            life: 0.35 + Math.random() * 0.3,
+            maxLife: 0.65
+        });
+    }
+}
+
+function addKillFeedMessage(text, colorClass = 'text-slate-200') {
+    const feed = document.getElementById('killFeed');
+    const el = document.createElement('div');
+    el.className = `tactical-panel px-3 py-1 rounded-lg text-xs font-medium ${colorClass} shadow`;
+    el.innerText = text;
+    feed.prepend(el);
+    if (feed.children.length > 4) {
+        feed.removeChild(feed.lastChild);
+    }
+    setTimeout(() => {
+        if (el.parentNode) el.parentNode.removeChild(el);
+    }, 4500);
+}
+
+function updateGame(dt) {
+    // 1. Raund taymerini yangilash
+    gameState.timeRemaining -= dt;
+    if (gameState.timeRemaining <= 0) {
+        gameState.timeRemaining = 0;
+        finishMatch();
+        return;
+    }
+
+    const mins = Math.floor(gameState.timeRemaining / 60);
+    const secs = Math.floor(gameState.timeRemaining % 60);
+    document.getElementById('hudTimer').innerText = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    // 2. Texnikalarni yangilash (O'yinchi va AI Botlar)
+    for (const veh of gameState.vehicles) {
+        if (veh.dead) {
+            veh.respawnTimer -= dt;
+            if (veh.isPlayer) {
+                document.getElementById('respawnTimerText').innerText = Math.max(1, Math.ceil(veh.respawnTimer));
+            }
+            if (veh.respawnTimer <= 0) {
+                // Qayta kirish (Respawn)
+                veh.dead = false;
+                veh.hp = veh.maxHp;
+                veh.shield = 0;
+                veh.x = veh.team === 'blue' ? (180 + Math.random() * 140) : (MAP_WIDTH - 180 - Math.random() * 140);
+                veh.y = (MAP_HEIGHT / 2 - 220) + Math.random() * 440;
+                if (veh.isPlayer) {
+                    document.getElementById('respawnOverlay').classList.add('hidden');
+                    showToast('Siz jang maydoniga qayta kirdingiz!');
+                }
+            }
+            continue;
+        }
+
+        // Buff va sovish vaqtlari
+        if (veh.fireCooldown > 0) veh.fireCooldown -= dt;
+        if (veh.buffs.nitro > 0) veh.buffs.nitro -= dt;
+        if (veh.buffs.overcharge > 0) veh.buffs.overcharge -= dt;
+
+        let throttle = 0;
+        let steer = 0;
+
+        if (veh.isPlayer) {
+            // O'yinchi boshqaruvi (WASD yoki Strelkalar)
+            if (gameState.keys['KeyW'] || gameState.keys['ArrowUp']) throttle += 1;
+            if (gameState.keys['KeyS'] || gameState.keys['ArrowDown']) throttle -= 0.7;
+            if (gameState.keys['KeyA'] || gameState.keys['ArrowLeft']) steer -= 1;
+            if (gameState.keys['KeyD'] || gameState.keys['ArrowRight']) steer += 1;
+
+            // Minora sichqonchaga qaraydi
+            gameState.mouse.worldX = gameState.mouse.x + gameState.camera.x;
+            gameState.mouse.worldY = gameState.mouse.y + gameState.camera.y;
+            const desiredTurret = Math.atan2(gameState.mouse.worldY - veh.y, gameState.mouse.worldX - veh.x);
+            const diff = normalizeAngle(desiredTurret - veh.turretAngle);
+            veh.turretAngle += Math.sign(diff) * Math.min(Math.abs(diff), veh.spec.turretTurnSpeed * dt);
+
+            if (gameState.mouse.down || gameState.keys['Space']) {
+                fireWeapon(veh);
+            }
+        } else {
+            // AI Bot harakati va jang mantiqi
+            updateBotAI(veh, dt, (t, s) => { throttle = t; steer = s; });
+        }
+
+        // Harakat fizikasi
+        const maxSpd = veh.buffs.nitro > 0 ? veh.spec.speed * 1.45 : veh.spec.speed;
+        const targetSpeed = throttle * maxSpd;
+        veh.speed += (targetSpeed - veh.speed) * Math.min(1, dt * 5);
+
+        if (Math.abs(veh.speed) > 8) {
+            const reverseFactor = veh.speed < 0 ? -1 : 1;
+            veh.angle += steer * veh.spec.turnSpeed * reverseFactor * dt;
+        }
+
+        const nextX = veh.x + Math.cos(veh.angle) * veh.speed * dt;
+        const nextY = veh.y + Math.sin(veh.angle) * veh.speed * dt;
+
+        // Xarita chegarasi va to'siqlar bilan to'qnashuv
+        let collided = false;
+        if (nextX < veh.spec.radius + 20 || nextX > MAP_WIDTH - veh.spec.radius - 20 ||
+            nextY < veh.spec.radius + 20 || nextY > MAP_HEIGHT - veh.spec.radius - 20) {
+            collided = true;
+        }
+
+        for (const obs of gameState.obstacles) {
+            if (Math.hypot(nextX - obs.x, nextY - obs.y) < veh.spec.radius + obs.radius) {
+                collided = true;
+                break;
+            }
+        }
+
+        // Boshqa texnikalar bilan to'qnashuv
+        for (const other of gameState.vehicles) {
+            if (other.id !== veh.id && !other.dead) {
+                if (Math.hypot(nextX - other.x, nextY - other.y) < veh.spec.radius + other.spec.radius) {
+                    collided = true;
+                    break;
+                }
+            }
+        }
+
+        if (!collided) {
+            veh.x = nextX;
+            veh.y = nextY;
+        } else {
+            veh.speed *= -0.25;
+        }
+
+        // G'ildirak/zanjir izlari va tutun effektlari
+        veh.trackTimer += dt;
+        if (Math.abs(veh.speed) > 40 && veh.trackTimer > 0.14) {
+            veh.trackTimer = 0;
+            gameState.tireTracks.push({
+                x: veh.x,
+                y: veh.y,
+                angle: veh.angle,
+                radius: veh.spec.radius * 0.7,
+                alpha: 0.28
+            });
+            if (gameState.tireTracks.length > 260) gameState.tireTracks.shift();
+        }
+
+        // Texnika shikastlanganda tutun chiqishi
+        if (veh.hp < veh.maxHp * 0.45 && Math.random() < 0.25) {
+            spawnParticles(veh.x, veh.y, '#475569', 1);
+        }
+    }
+
+    // 3. O'qlar va snaryadlarni yangilash
+    for (let i = gameState.bullets.length - 1; i >= 0; i--) {
+        const b = gameState.bullets[i];
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.life -= dt;
+
+        let hit = false;
+
+        // Xarita tashqarisi
+        if (b.x < 0 || b.x > MAP_WIDTH || b.y < 0 || b.y > MAP_HEIGHT || b.life <= 0) {
+            hit = true;
+        }
+
+        // To'siqlarga tegishi
+        if (!hit) {
+            for (let j = gameState.obstacles.length - 1; j >= 0; j--) {
+                const obs = gameState.obstacles[j];
+                if (obs.type === 'water') continue; // Suv ustidan o'q o'tadi
+                if (Math.hypot(b.x - obs.x, b.y - obs.y) < obs.radius) {
+                    hit = true;
+                    spawnParticles(b.x, b.y, '#94a3b8', 6);
+                    if (obs.type === 'tree') {
+                        obs.hp -= b.damage;
+                        if (obs.hp <= 0) {
+                            spawnParticles(obs.x, obs.y, '#15803d', 14);
+                            gameState.obstacles.splice(j, 1);
+                        }
+                    }
+                    break;
+                }
+            }
+        }
+
+        // Dushman texnikasiga tegishi
+        if (!hit) {
+            for (const target of gameState.vehicles) {
+                if (target.dead || target.team === b.team) continue;
+                if (Math.hypot(b.x - target.x, b.y - target.y) < target.spec.radius + 5) {
+                    hit = true;
+                    applyDamageToVehicle(target, b);
+                    break;
+                }
+            }
+        }
+
+        if (hit) {
+            // Agar tankning portlovchi snaryadi bo'lsa (Splash damage)
+            if (b.splashRadius > 0) {
+                spawnParticles(b.x, b.y, '#f97316', 14);
+                for (const target of gameState.vehicles) {
+                    if (target.dead || target.team === b.team) continue;
+                    const dist = Math.hypot(b.x - target.x, b.y - target.y);
+                    if (dist < b.splashRadius + target.spec.radius && dist > target.spec.radius + 5) {
+                        applyDamageToVehicle(target, { ...b, damage: Math.round(b.damage * 0.5) });
+                    }
+                }
+            }
+            gameState.bullets.splice(i, 1);
+        }
+    }
+
+    // 4. Zarrachalarni (Particles) yangilash
+    for (let i = gameState.particles.length - 1; i >= 0; i--) {
+        const p = gameState.particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) gameState.particles.splice(i, 1);
+    }
+
+    // 5. Kamera o'yinchini kuzatadi
+    const player = getPlayerVehicle();
+    if (player) {
+        gameState.camera.x = Math.max(0, Math.min(MAP_WIDTH - canvas.width, player.x - canvas.width / 2));
+        gameState.camera.y = Math.max(0, Math.min(MAP_HEIGHT - canvas.height, player.y - canvas.height / 2));
+        updateHUD(player);
+    }
+}
+
+function applyDamageToVehicle(target, bullet) {
+    let dmg = bullet.damage;
+    if (bullet.ownerId === 'player') {
+        gameState.playerStats.damage += dmg;
+    }
+
+    // Avval energiya qalqoni zarbani yutadi
+    if (target.shield > 0) {
+        const absorbed = Math.min(target.shield, dmg);
+        target.shield -= absorbed;
+        dmg -= absorbed;
+        spawnParticles(target.x, target.y, '#22d3ee', 6);
+    }
+
+    target.hp -= dmg;
+    spawnParticles(bullet.x, bullet.y, '#ef4444', 7);
+
+    if (target.hp <= 0 && !target.dead) {
+        target.hp = 0;
+        target.dead = true;
+        target.respawnTimer = 3.0; // TZ 6.2: 3 soniyadan keyin qayta kirish
+
+        // Katta portlash effekti
+        spawnParticles(target.x, target.y, '#f97316', 24);
+        spawnParticles(target.x, target.y, '#facc15', 16);
+
+        // Agar inventarda jihozlar bo'lsa, jang maydoniga tushadi
+        while (target.inventory.length > 0) {
+            const dropped = target.inventory.pop();
+            spawnLootCrate(target.x + (Math.random() - 0.5) * 40, target.y + (Math.random() - 0.5) * 40, dropped);
+        }
+
+        if (bullet.team === 'blue') gameState.scoreBlue++;
+        else gameState.scoreRed++;
+
+        if (bullet.ownerId === 'player') {
+            gameState.playerStats.kills++;
+        }
+
+        if (target.isPlayer) {
+            updateInventoryHUD();
+            document.getElementById('respawnOverlay').classList.remove('hidden');
+        }
+
+        const teamColor = bullet.team === 'blue' ? 'text-sky-400' : 'text-rose-400';
+        addKillFeedMessage(`${bullet.ownerName} ➔ ${target.name} ni yo'q qildi!`, teamColor);
+    }
+}
+
+function updateBotAI(bot, dt, setControl) {
+    // Agar bot HP kam bo'lsa va inventarda ta'mirlash bo'lsa darhol ishlatadi
+    if (bot.hp < bot.maxHp * 0.6) {
+        const repairIdx = bot.inventory.findIndex(item => item.id === 'repair');
+        if (repairIdx !== -1) {
+            const item = bot.inventory.splice(repairIdx, 1)[0];
+            applyItemEffect(bot, item);
+        }
+    }
+    // Boshqa jihozlarni jangda ishlatish
+    if (bot.inventory.length > 0 && Math.random() < 0.01) {
+        const item = bot.inventory.pop();
+        applyItemEffect(bot, item);
+    }
+
+    // Eng yaqin dushmanni topish
+    let nearestEnemy = null;
+    let minEnemyDist = 680;
+    for (const other of gameState.vehicles) {
+        if (other.dead || other.team === bot.team) continue;
+        const d = Math.hypot(other.x - bot.x, other.y - bot.y);
+        if (d < minEnemyDist) {
+            minEnemyDist = d;
+            nearestEnemy = other;
+        }
+    }
+
+    bot.aiTimer -= dt;
+    if (bot.aiTimer <= 0) {
+        bot.aiTimer = 0.8 + Math.random() * 1.2;
+        if (nearestEnemy) {
+            bot.aiTargetAngle = Math.atan2(nearestEnemy.y - bot.y, nearestEnemy.x - bot.x) + (Math.random() - 0.5) * 0.6;
+        } else {
+            // Markazga yoki yaqin qutiga harakatlanish
+            bot.aiTargetAngle = Math.atan2(MAP_HEIGHT / 2 - bot.y, MAP_WIDTH / 2 - bot.x) + (Math.random() - 0.5) * 1.4;
+        }
+    }
+
+    const angleDiff = normalizeAngle(bot.aiTargetAngle - bot.angle);
+    const steer = Math.abs(angleDiff) > 0.15 ? Math.sign(angleDiff) : 0;
+    const throttle = (nearestEnemy && minEnemyDist < 230) ? 0.2 : 0.85;
+    setControl(throttle, steer);
+
+    // Yaqin qutilarni yig'ish
+    if (bot.inventory.length < bot.spec.slots) {
+        tryPickupNearbyCrate(bot);
+    }
+
+    // Nishonga olish va otish
+    if (nearestEnemy) {
+        const desiredTurret = Math.atan2(nearestEnemy.y - bot.y, nearestEnemy.x - bot.x);
+        const tDiff = normalizeAngle(desiredTurret - bot.turretAngle);
+        bot.turretAngle += Math.sign(tDiff) * Math.min(Math.abs(tDiff), bot.spec.turretTurnSpeed * dt);
+        if (Math.abs(tDiff) < 0.25 && minEnemyDist < 580) {
+            fireWeapon(bot);
+        }
+    }
+}
+
+function updateHUD(player) {
+    document.getElementById('hudScoreBlue').innerText = gameState.scoreBlue;
+    document.getElementById('hudScoreRed').innerText = gameState.scoreRed;
+    document.getElementById('hudKills').innerText = gameState.playerStats.kills;
+    document.getElementById('hudDamage').innerText = gameState.playerStats.damage;
+
+    document.getElementById('hudVehicleName').innerText = player.spec.name;
+    document.getElementById('hudSpeedDisplay').innerText = `${Math.abs(Math.round(player.speed * 0.35))} km/s`;
+
+    const hpPct = Math.max(0, (player.hp / player.maxHp) * 100);
+    document.getElementById('hudHpText').innerText = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+    document.getElementById('hudHpBar').style.width = hpPct + '%';
+
+    document.getElementById('hudShieldText').innerText = Math.ceil(player.shield);
+    document.getElementById('hudShieldBar').style.width = Math.min(100, player.shield) + '%';
+
+    // Yaqin atrofdagi quti uchun eslatma
+    const promptEl = document.getElementById('lootPrompt');
+    let nearCrate = null;
+    for (const c of gameState.crates) {
+        if (Math.hypot(player.x - c.x, player.y - c.y) < 68) {
+            nearCrate = c;
+            break;
+        }
+    }
+    if (nearCrate && !player.dead) {
+        promptEl.classList.remove('hidden');
+        document.getElementById('lootPromptText').innerText = `${nearCrate.item.icon} ${nearCrate.item.name} (${nearCrate.item.rarity}) — Olish`;
+    } else {
+        promptEl.classList.add('hidden');
+    }
+}
+
+// ==================== 8. YUQORIDAN KO'RINADIGAN (TOP-DOWN) REALISTIK GRAFIKA ====================
+
+function renderGame() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    ctx.save();
+    ctx.translate(-gameState.camera.x, -gameState.camera.y);
+
+    // 1. O'rmon yer qatlami va tuproq yo'llar
+    ctx.fillStyle = '#1e2b1d';
+    ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+
+    // O'tloq tekstura kataklari
+    ctx.strokeStyle = 'rgba(42, 62, 39, 0.35)';
+    ctx.lineWidth = 2;
+    const gridStep = 120;
+    for (let x = 0; x <= MAP_WIDTH; x += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x, MAP_HEIGHT);
+        ctx.stroke();
+    }
+    for (let y = 0; y <= MAP_HEIGHT; y += gridStep) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(MAP_WIDTH, y);
+        ctx.stroke();
+    }
+
+    // Tuproq yo'llar (Bazalarni bog'lovchi asosiy yo'l)
+    ctx.strokeStyle = '#3b3326';
+    ctx.lineWidth = 90;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(180, MAP_HEIGHT / 2);
+    ctx.quadraticCurveTo(MAP_WIDTH / 2, MAP_HEIGHT / 2 - 420, MAP_WIDTH - 180, MAP_HEIGHT / 2);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(180, MAP_HEIGHT / 2);
+    ctx.quadraticCurveTo(MAP_WIDTH / 2, MAP_HEIGHT / 2 + 420, MAP_WIDTH - 180, MAP_HEIGHT / 2);
+    ctx.stroke();
+
+    // Bazalar maydoni
+    drawBaseZone(220, MAP_HEIGHT / 2, '#0284c7', 'KO\'K BAZA');
+    drawBaseZone(MAP_WIDTH - 220, MAP_HEIGHT / 2, '#e11d48', 'QIZIL BAZA');
+
+    // 2. G'ildirak va zanjir izlari
+    for (const tr of gameState.tireTracks) {
+        ctx.save();
+        ctx.translate(tr.x, tr.y);
+        ctx.rotate(tr.angle);
+        ctx.fillStyle = `rgba(20, 18, 14, ${tr.alpha})`;
+        ctx.fillRect(-4, -tr.radius, 8, 4);
+        ctx.fillRect(-4, tr.radius - 4, 8, 4);
+        ctx.restore();
+    }
+
+    // 3. Suv havzalari
+    for (const obs of gameState.obstacles) {
+        if (obs.type === 'water') {
+            ctx.beginPath();
+            ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#0f3d56';
+            ctx.fill();
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = '#2c4a3e';
+            ctx.stroke();
+        }
+    }
+
+    // 4. Jihoz va resurs qutilari (Loot Crates)
+    const now = performance.now();
+    for (const c of gameState.crates) {
+        const pulse = Math.sin(now * 0.005 + c.pulse) * 3;
+        // Yorug'lik halqasi
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, 20 + pulse, 0, Math.PI * 2);
+        ctx.fillStyle = c.item.rarityColor + '25';
+        ctx.fill();
+
+        // Harbiy quti
+        ctx.fillStyle = '#1e293b';
+        ctx.strokeStyle = c.item.rarityColor;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.roundRect(c.x - 14, c.y - 14, 28, 28, 5);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.font = '15px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(c.item.icon, c.x, c.y + 1);
+    }
+
+    // 5. Harbiy Texnikalar (Kuzov, g'ildirak/zanjir, soya, aylanuvchi minora)
+    for (const veh of gameState.vehicles) {
+        if (veh.dead) continue;
+        const teamRingColor = veh.team === 'blue' ? '#38bdf8' : '#fb7185';
+        drawVehicleTopDown(ctx, veh.x, veh.y, veh.angle, veh.turretAngle, veh.spec, teamRingColor, veh.shield, true);
+
+        // Texnika ustidagi ism va HP chizig'i
+        ctx.font = 'bold 12px Inter, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = veh.isPlayer ? '#34d399' : (veh.team === 'blue' ? '#7dd3fc' : '#fda4af');
+        ctx.fillText(veh.name, veh.x, veh.y - veh.spec.radius - 18);
+
+        const barW = 44;
+        const barH = 5;
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+        ctx.fillRect(veh.x - barW / 2, veh.y - veh.spec.radius - 13, barW, barH);
+        ctx.fillStyle = veh.team === 'blue' ? '#38bdf8' : '#f43f5e';
+        ctx.fillRect(veh.x - barW / 2, veh.y - veh.spec.radius - 13, barW * (veh.hp / veh.maxHp), barH);
+    }
+
+    // 6. Snaryadlar va o'qlar
+    for (const b of gameState.bullets) {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.isPlazma ? 5.5 : 3.8, 0, Math.PI * 2);
+        ctx.fillStyle = b.isPlazma ? '#f59e0b' : '#fef08a';
+        ctx.fill();
+    }
+
+    // 7. Daraxtlar va qoyalar (Texnikalar ustidan soya tashlab turadi)
+    for (const obs of gameState.obstacles) {
+        if (obs.type === 'rock') {
+            // Soya
+            ctx.beginPath();
+            ctx.arc(obs.x + 5, obs.y + 6, obs.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#475569';
+            ctx.fill();
+            ctx.lineWidth = 3;
+            ctx.strokeStyle = '#334155';
+            ctx.stroke();
+        } else if (obs.type === 'tree') {
+            // Daraxt soyasi
+            ctx.beginPath();
+            ctx.arc(obs.x + 8, obs.y + 9, obs.radius, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(0,0,0,0.38)';
+            ctx.fill();
+
+            // Daraxt shox-shabbasi
+            ctx.beginPath();
+            ctx.arc(obs.x, obs.y, obs.radius, 0, Math.PI * 2);
+            ctx.fillStyle = '#166534';
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(obs.x - 4, obs.y - 4, obs.radius * 0.72, 0, Math.PI * 2);
+            ctx.fillStyle = '#15803d';
+            ctx.fill();
+        }
+    }
+
+    // 8. Portlash va tutun zarrachalari
+    for (const p of gameState.particles) {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Xarita chegarasi devori
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, MAP_WIDTH - 8, MAP_HEIGHT - 8);
+
+    ctx.restore();
+
+    // Mini-xaritani chizish
+    renderMinimap();
+}
+
+function drawBaseZone(x, y, color, label) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(x, y, 130, 0, Math.PI * 2);
+    ctx.fillStyle = color + '18';
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.setLineDash([8, 8]);
+    ctx.strokeStyle = color + '70';
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.font = 'bold 14px Rajdhani, sans-serif';
+    ctx.fillStyle = color;
+    ctx.textAlign = 'center';
+    ctx.fillText(label, x, y + 115);
+    ctx.restore();
+}
+
+/**
+ * Batafsil 2D Top-Down harbiy texnika chizish funksiyasi (TZ 3.1)
+ * Kuzov, g'ildiraklar/zanjirlar, soya va aylanuvchi minora
+ */
+function drawVehicleTopDown(context, x, y, bodyAngle, turretAngle, spec, teamColor, shield = 0, showShadow = true) {
+    context.save();
+    context.translate(x, y);
+
+    // Jamoa belgisi halqasi
+    context.beginPath();
+    context.arc(0, 0, spec.radius + 5, 0, Math.PI * 2);
+    context.strokeStyle = teamColor + '66';
+    context.lineWidth = 2;
+    context.stroke();
+
+    // Energiya qalqoni effekti
+    if (shield > 0) {
+        context.beginPath();
+        context.arc(0, 0, spec.radius + 9, 0, Math.PI * 2);
+        context.strokeStyle = '#22d3ee';
+        context.lineWidth = 2.5;
+        context.stroke();
+    }
+
+    // 1. KUZOV VA G'ILDIRAKLAR / ZANJIRLAR
+    context.save();
+    context.rotate(bodyAngle);
+
+    const r = spec.radius;
+    if (showShadow) {
+        context.fillStyle = 'rgba(0, 0, 0, 0.42)';
+        context.beginPath();
+        context.roundRect(-r + 4, -r * 0.72 + 5, r * 2, r * 1.44, 5);
+        context.fill();
+    }
+
+    if (spec.id === 'jeep') {
+        // 4 ta g'ildirak
+        context.fillStyle = '#0f172a';
+        context.fillRect(-r * 0.75, -r * 0.88, 11, 5);
+        context.fillRect(r * 0.3, -r * 0.88, 11, 5);
+        context.fillRect(-r * 0.75, r * 0.88 - 5, 11, 5);
+        context.fillRect(r * 0.3, r * 0.88 - 5, 11, 5);
+
+        // Jeep kuzovi
+        context.fillStyle = spec.hullColor;
+        context.strokeStyle = '#1e293b';
+        context.lineWidth = 1.8;
+        context.beginPath();
+        context.roundRect(-r * 0.9, -r * 0.68, r * 1.8, r * 1.36, 4);
+        context.fill();
+        context.stroke();
+
+        // Old oyna va kapot chiziqlari
+        context.fillStyle = '#1e293b';
+        context.fillRect(r * 0.15, -r * 0.5, 5, r);
+    } else if (spec.id === 'bmp2') {
+        // Gusenitsa (zanjirlar)
+        context.fillStyle = '#1e293b';
+        context.fillRect(-r * 0.95, -r * 0.82, r * 1.9, 6);
+        context.fillRect(-r * 0.95, r * 0.82 - 6, r * 1.9, 6);
+
+        // BMP-2 kuzovi
+        context.fillStyle = spec.hullColor;
+        context.strokeStyle = '#0f172a';
+        context.lineWidth = 2;
+        context.beginPath();
+        context.roundRect(-r * 0.95, -r * 0.68, r * 1.9, r * 1.36, 4);
+        context.fill();
+        context.stroke();
+
+        // Zirh qoplamalari
+        context.fillStyle = spec.accentColor;
+        context.fillRect(-r * 0.6, -r * 0.5, r * 1.1, r);
+    } else {
+        // Og'ir Tank zanjirlari
+        context.fillStyle = '#0f172a';
+        context.fillRect(-r, -r * 0.86, r * 2, 8);
+        context.fillRect(-r, r * 0.86 - 8, r * 2, 8);
+
+        // Tank keng kuzovi
+        context.fillStyle = spec.hullColor;
+        context.strokeStyle = '#0f172a';
+        context.lineWidth = 2.2;
+        context.beginPath();
+        context.roundRect(-r * 0.96, -r * 0.72, r * 1.92, r * 1.44, 5);
+        context.fill();
+        context.stroke();
+
+        // Orqa dvigatel panjarasi
+        context.fillStyle = '#1e293b';
+        context.fillRect(-r * 0.82, -r * 0.52, r * 0.45, r * 1.04);
+    }
+    context.restore();
+
+    // 2. AYLANUVCHI MINORA VA QUROL STVOLI
+    context.save();
+    context.rotate(turretAngle);
+
+    if (spec.id === 'jeep') {
+        // Pulemyot stvoli
+        context.fillStyle = '#1e293b';
+        context.fillRect(0, -2.5, r + 10, 5);
+        // Minora qismi
+        context.beginPath();
+        context.arc(0, 0, r * 0.42, 0, Math.PI * 2);
+        context.fillStyle = spec.accentColor;
+        context.fill();
+        context.strokeStyle = teamColor;
+        context.lineWidth = 1.5;
+        context.stroke();
+    } else if (spec.id === 'bmp2') {
+        // 30mm avto-to'p
+        context.fillStyle = '#1e293b';
+        context.fillRect(0, -3, r + 14, 6);
+        // BMP minorasi
+        context.beginPath();
+        context.arc(-2, 0, r * 0.5, 0, Math.PI * 2);
+        context.fillStyle = spec.accentColor;
+        context.fill();
+        context.strokeStyle = teamColor;
+        context.lineWidth = 1.5;
+        context.stroke();
+    } else {
+        // Og'ir Tank stvoli va og'iz tormozi
+        context.fillStyle = '#1e293b';
+        context.fillRect(0, -4.5, r + 18, 9);
+        context.fillStyle = '#0f172a';
+        context.fillRect(r + 12, -6, 7, 12);
+
+        // Tank minorasi
+        context.beginPath();
+        context.roundRect(-r * 0.55, -r * 0.52, r * 1.05, r * 1.04, 8);
+        context.fillStyle = spec.accentColor;
+        context.fill();
+        context.strokeStyle = teamColor;
+        context.lineWidth = 2;
+        context.stroke();
+    }
+    context.restore();
+
+    context.restore();
+}
+
+function renderMinimap() {
+    const mw = miniCanvas.width;
+    const mh = miniCanvas.height;
+    miniCtx.clearRect(0, 0, mw, mh);
+
+    miniCtx.fillStyle = '#142014';
+    miniCtx.fillRect(0, 0, mw, mh);
+
+    const scaleX = mw / MAP_WIDTH;
+    const scaleY = mh / MAP_HEIGHT;
+
+    // Suv va qoyalar
+    for (const obs of gameState.obstacles) {
+        if (obs.type === 'water') {
+            miniCtx.fillStyle = '#0369a1';
+            miniCtx.beginPath();
+            miniCtx.arc(obs.x * scaleX, obs.y * scaleY, obs.radius * scaleX, 0, Math.PI * 2);
+            miniCtx.fill();
+        }
+    }
+
+    // Jihoz qutilari
+    miniCtx.fillStyle = '#fbbf24';
+    for (const c of gameState.crates) {
+        miniCtx.fillRect(c.x * scaleX - 1.5, c.y * scaleY - 1.5, 3, 3);
+    }
+
+    // Texnikalar
+    for (const veh of gameState.vehicles) {
+        if (veh.dead) continue;
+        miniCtx.fillStyle = veh.isPlayer ? '#34d399' : (veh.team === 'blue' ? '#38bdf8' : '#fb7185');
+        miniCtx.beginPath();
+        miniCtx.arc(veh.x * scaleX, veh.y * scaleY, veh.isPlayer ? 4 : 3, 0, Math.PI * 2);
+        miniCtx.fill();
+    }
+}
+
+// ==================== 9. JANG YAKUNI VA MUKOFOT TIZIMI (TZ 7.3) ====================
+
+function finishMatch() {
+    gameState.running = false;
+    const pTeam = playerProfile.selectedTeam;
+    const myScore = pTeam === 'blue' ? gameState.scoreBlue : gameState.scoreRed;
+    const enemyScore = pTeam === 'blue' ? gameState.scoreRed : gameState.scoreBlue;
+
+    const isWin = myScore > enemyScore;
+    const isDraw = myScore === enemyScore;
+
+    // Mukofot hisoblash: jamoaviy g'alaba, yo'q qilingan raqiblar, zarar va jamoaviy yordam
+    const baseReward = isWin ? 2500 : (isDraw ? 1500 : 1000);
+    const killBonus = gameState.playerStats.kills * 450;
+    const damageBonus = Math.round(gameState.playerStats.damage * 1.5);
+    const supportBonus = gameState.playerStats.support * 15;
+    const totalReward = baseReward + killBonus + damageBonus + supportBonus;
+
+    // Balansga qo'shish va saqlash
+    playerProfile.balance += totalReward;
+    playerProfile.totalKills += gameState.playerStats.kills;
+    playerProfile.matchesPlayed++;
+    saveProfile();
+
+    const titleEl = document.getElementById('resultTitle');
+    const subEl = document.getElementById('resultSubtitle');
+    if (isWin) {
+        titleEl.innerText = "G'ALABA!";
+        titleEl.className = "font-military text-4xl font-bold text-emerald-400 uppercase mb-1";
+        subEl.innerText = "Ajoyib jang! Jamoangiz raqib ustidan g'alaba qozondi.";
+    } else if (isDraw) {
+        titleEl.innerText = "DURANG!";
+        titleEl.className = "font-military text-4xl font-bold text-amber-400 uppercase mb-1";
+        subEl.innerText = "Har ikki jamoa teng kuch ko'rsatdi.";
+    } else {
+        titleEl.innerText = "MAG'LUBIYAT";
+        titleEl.className = "font-military text-4xl font-bold text-rose-400 uppercase mb-1";
+        subEl.innerText = "Keyingi jangda texnikangizni kuchaytirib g'alaba qozoning!";
+    }
+
+    document.getElementById('resKills').innerText = gameState.playerStats.kills;
+    document.getElementById('resDamage').innerText = gameState.playerStats.damage;
+    document.getElementById('resSupport').innerText = gameState.playerStats.support;
+    document.getElementById('resRewardAmount').innerText = `+ ${formatMoney(totalReward)} ₽`;
+    document.getElementById('resNewBalance').innerText = `${formatMoney(playerProfile.balance)} ₽`;
+
+    document.getElementById('resultModal').classList.remove('hidden');
+}
+
+function returnToGarageFromResult() {
+    document.getElementById('resultModal').classList.add('hidden');
+    document.getElementById('gameScreen').classList.add('hidden');
+    document.getElementById('menuScreen').classList.remove('hidden');
+    renderGarageUI();
+}
+
+// Asosiy o'yin sikli (Game Loop)
+function gameLoop(timestamp) {
+    if (!gameState.running) return;
+    const dt = Math.min(0.05, (timestamp - gameState.lastTime) / 1000);
+    gameState.lastTime = timestamp;
+
+    updateGame(dt);
+    renderGame();
+
+    requestAnimationFrame(gameLoop);
+}
+
+// Dastlabki yuklash
+window.onload = function() {
+    loadProfile();
+    viewingVehicleId = playerProfile.selectedVehicleId;
+    selectTeam(playerProfile.selectedTeam);
+    renderGarageUI();
+    renderLobbyPlayers();
+};
+</script>
+</body>
+</html>
